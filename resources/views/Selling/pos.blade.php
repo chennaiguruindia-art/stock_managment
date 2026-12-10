@@ -714,6 +714,7 @@
             gap: .35rem;
             margin-bottom: .5rem;
         }
+        .disc-mode-toggle { grid-template-columns: repeat(2, 1fr); }
         .disc-chip {
             border: 1px solid rgba(255, 255, 255, .28);
             background: rgba(255, 255, 255, .12);
@@ -1179,7 +1180,11 @@
                         <span class="rib"></span>
                         <div class="dt-head">
                             <span class="dt-label"><i class="bi bi-ticket-perforated-fill"></i> Discount</span>
-                            <span class="dt-hint">tap a preset or type any %</span>
+                            <span class="dt-hint" id="discountHint">tap a preset or type any %</span>
+                        </div>
+                        <div class="disc-presets disc-mode-toggle" id="discountModeToggle">
+                            <button type="button" class="disc-chip active" data-discount-mode="percent">Percentage</button>
+                            <button type="button" class="disc-chip" data-discount-mode="amount">Fixed amount</button>
                         </div>
                         <div class="disc-presets" id="discPresets">
                             <button type="button" class="disc-chip" data-pct="5">5%</button>
@@ -1192,7 +1197,7 @@
                             <span class="disc-input-wrap">
                                 <span class="disc-prefix">−</span>
                                 <input type="number" min="0" max="100" step="0.01" id="discountPercentInput" class="discount-percent-input" placeholder="0" value="0">
-                                <span class="disc-suffix">%</span>
+                                <span class="disc-suffix" id="discountInputSuffix">%</span>
                             </span>
                             <button type="button" class="disc-clear" id="discClearBtn" title="Clear discount"><i class="bi bi-x-lg"></i></button>
                         </div>
@@ -1215,6 +1220,8 @@
                     @csrf
                     <input type="hidden" name="cart" id="cartJsonInput">
                     <input type="hidden" name="discount_percent" id="discountPercentInputHidden" value="0">
+                    <input type="hidden" name="discount_amount" id="discountAmountInputHidden" value="0">
+                    <input type="hidden" name="discount_type" id="discountTypeInputHidden" value="percent">
 
                     <div class="side-label">Customer</div>
                     <div class="row g-2 mb-2">
@@ -1535,6 +1542,11 @@
         const DUPATTA_DISCOUNT = 350;
         const discountPercentInput = document.getElementById('discountPercentInput');
         const discountPercentHidden = document.getElementById('discountPercentInputHidden');
+        const discountAmountHidden = document.getElementById('discountAmountInputHidden');
+        const discountTypeHidden = document.getElementById('discountTypeInputHidden');
+        const discountModeToggle = document.getElementById('discountModeToggle');
+        const discountInputSuffix = document.getElementById('discountInputSuffix');
+        const discountHint = document.getElementById('discountHint');
         const savingsRibbon = document.getElementById('savingsRibbon');
         const savingsAmt = document.getElementById('savingsAmt');
         const grandTotalRow = document.getElementById('grandTotalRow');
@@ -1547,6 +1559,7 @@
         const statusItems = document.getElementById('statusItems');
         const posEcho = document.getElementById('posEcho');
 
+        let discountMode = 'percent';
         let lastTotalShown = 0;   // for the count-up animation
         let countUpRAF = null;
         let countUpFallback = null;
@@ -1558,10 +1571,19 @@
             return pct;
         }
 
-        // Apply the discount percentage to a subtotal, returns {discount, total}.
+        function getDiscountAmount(subtotal) {
+            if (discountMode === 'percent') {
+                return Math.round(subtotal * getDiscountPercent()) / 100;
+            }
+
+            const amount = parseFloat(discountPercentInput.value);
+            return Math.round(Math.max(0, Math.min(subtotal, isNaN(amount) ? 0 : amount)) * 100) / 100;
+        }
+
+        // Apply the selected discount to a subtotal, returning its effective percent for line previews.
         function applyDiscount(subtotal) {
-            const pct = getDiscountPercent();
-            const discount = Math.round(subtotal * pct) / 100;
+            const discount = getDiscountAmount(subtotal);
+            const pct = subtotal > 0 ? (discount / subtotal) * 100 : 0;
             return { pct: pct, discount: discount, total: Math.max(subtotal - discount, 0) };
         }
 
@@ -1606,14 +1628,14 @@
             }, dur + 60);
         }
 
-        // Keep preset chips + the ticket UI in sync with the current percentage.
+        // Keep preset chips + the ticket UI in sync with the selected discount.
         function syncDiscountUI(pct, discount, total, subtotal) {
-            // highlight the matching preset chip (exact integer match only)
+            // Highlight percentage presets only when percentage mode is active.
             discPresets.querySelectorAll('.disc-chip').forEach(chip => {
-                chip.classList.toggle('active', parseFloat(chip.dataset.pct) === pct);
+                chip.classList.toggle('active', discountMode === 'percent' && parseFloat(chip.dataset.pct) === pct);
             });
 
-            const active = pct > 0 && discount > 0;
+            const active = discount > 0;
             savingsRibbon.classList.toggle('show', active);
             grandTotalRow.classList.toggle('discounted', active);
             strikeTotal.style.display = active ? '' : 'none';
@@ -1627,11 +1649,9 @@
             }
         }
 
-        // Keep the right sidebar counters and every row's Disc/Net in step
-        // with the current order-level discount percentage.
-        function updateSideTotals(subtotal, pct) {
+        // Keep the right sidebar counters and every row's Disc/Net in step with the discount.
+        function updateSideTotals(subtotal, pct, discount) {
             const units = cart.reduce((s, i) => s + i.qty, 0);
-            const discount = Math.round(subtotal * pct) / 100;
 
             if (totalItemsVal) totalItemsVal.textContent = cart.length;
             if (totalQtyVal) totalQtyVal.textContent = units;
@@ -1656,18 +1676,43 @@
 
         function refreshTotals() {
             const subtotal = currentCartTotal();
+            discountPercentInput.max = discountMode === 'percent' ? '100' : subtotal.toFixed(2);
+            if (discountMode === 'amount') {
+                const amount = parseFloat(discountPercentInput.value);
+                if (!isNaN(amount) && amount > subtotal) discountPercentInput.value = subtotal.toFixed(2);
+            }
             const d = applyDiscount(subtotal);
             subtotalVal.textContent = '₹' + subtotal.toFixed(2);
             discountPercentHidden.value = d.pct;
+            discountAmountHidden.value = d.discount.toFixed(2);
+            discountTypeHidden.value = discountMode;
             animateTotal(d.total);
             syncDiscountUI(d.pct, d.discount, d.total, subtotal);
-            updateSideTotals(subtotal, d.pct);
+            updateSideTotals(subtotal, d.pct, d.discount);
             return d;
         }
+
+        function setDiscountMode(mode) {
+            discountMode = mode;
+            discountModeToggle.querySelectorAll('[data-discount-mode]').forEach(button => {
+                button.classList.toggle('active', button.dataset.discountMode === mode);
+            });
+            discPresets.style.display = mode === 'percent' ? '' : 'none';
+            discountPercentInput.max = mode === 'percent' ? '100' : currentCartTotal().toFixed(2);
+            discountInputSuffix.textContent = mode === 'percent' ? '%' : '₹';
+            discountHint.textContent = mode === 'percent' ? 'tap a preset or type any %' : 'enter a fixed rupee amount';
+            discountPercentInput.value = '0';
+            refreshTotals();
+        }
+
+        discountModeToggle.querySelectorAll('[data-discount-mode]').forEach(button => {
+            button.addEventListener('click', () => setDiscountMode(button.dataset.discountMode));
+        });
 
         // Preset chips: tap to set (tap the active one again to clear).
         discPresets.querySelectorAll('.disc-chip').forEach(chip => {
             chip.addEventListener('click', () => {
+                if (discountMode !== 'percent') setDiscountMode('percent');
                 const pct = parseFloat(chip.dataset.pct);
                 const already = getDiscountPercent() === pct;
                 discountPercentInput.value = already ? 0 : pct;
@@ -1682,15 +1727,16 @@
         });
 
         discountPercentInput.addEventListener('input', () => {
-            // Clamp as the user types and refresh the totals live.
-            let pct = parseFloat(discountPercentInput.value);
-            if (!isNaN(pct) && pct > 100) discountPercentInput.value = 100;
-            if (!isNaN(pct) && pct < 0) discountPercentInput.value = 0;
+            let value = parseFloat(discountPercentInput.value);
+            if (!isNaN(value) && value < 0) discountPercentInput.value = 0;
+            if (discountMode === 'percent' && !isNaN(value) && value > 100) discountPercentInput.value = 100;
             refreshTotals();
         });
         discountPercentInput.addEventListener('blur', () => {
-            const pct = getDiscountPercent();
-            discountPercentInput.value = pct ? pct : 0;
+            const value = discountMode === 'percent'
+                ? getDiscountPercent()
+                : Math.max(0, Math.min(currentCartTotal(), parseFloat(discountPercentInput.value) || 0));
+            discountPercentInput.value = value ? value : 0;
             refreshTotals();
         });
 
@@ -1733,11 +1779,13 @@
                     </tr>`);
                 subtotalVal.textContent = '₹0.00';
                 animateTotal(0);
-                discountPercentHidden.value = getDiscountPercent();
-                syncDiscountUI(getDiscountPercent(), 0, 0, 0);
+                discountPercentHidden.value = 0;
+                discountAmountHidden.value = 0;
+                discountTypeHidden.value = discountMode;
+                syncDiscountUI(0, 0, 0, 0);
                 checkoutBtn.disabled = true;
                 cartJsonInput.value = '';
-                updateSideTotals(0, getDiscountPercent());
+                updateSideTotals(0, 0, 0);
                 if (posEcho) {
                     posEcho.innerHTML = '<span class="echo-empty"><i class="bi bi-upc-scan me-1"></i>Ready &mdash; scan a barcode or tap a product to start billing</span>';
                 }

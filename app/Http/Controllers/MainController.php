@@ -683,6 +683,9 @@ class MainController extends Controller
         $request->validate([
             'customer_name' => 'required|string|max:100',
             'customer_mobile' => 'required|string|max:20',
+            'discount_type' => 'nullable|in:percent,amount',
+            'discount_percent' => 'nullable|numeric|min:0|max:100',
+            'discount_amount' => 'nullable|numeric|min:0',
         ]);
 
         $customerName = trim($request->input('customer_name') ?? '');
@@ -757,11 +760,15 @@ class MainController extends Controller
             return redirect()->back()->with('error', 'No valid products in cart.');
         }
 
-        // Optional order-level discount percentage (0-100) applied to the subtotal.
-        $discountPercent = $request->input('discount_percent');
-        $discountPercent = $discountPercent === null || $discountPercent === '' ? 0 : (float) $discountPercent;
-        $discountPercent = max(0, min(100, $discountPercent));
-        $discountAmount = round($total * $discountPercent / 100, 2);
+        // Apply either the submitted percentage or fixed amount to the subtotal.
+        $discountType = $request->input('discount_type', 'percent') ?: 'percent';
+        if ($discountType === 'amount') {
+            $discountAmount = round(max(0, min($total, (float) $request->input('discount_amount', 0))), 2);
+            $discountPercent = $total > 0 ? round(($discountAmount / $total) * 100, 2) : 0;
+        } else {
+            $discountPercent = (float) ($request->input('discount_percent') ?: 0);
+            $discountAmount = round($total * $discountPercent / 100, 2);
+        }
         $payableTotal = round($total - $discountAmount, 2);
 
         // Order id based on the last order placed so far (no reuse after deletion).
@@ -928,6 +935,7 @@ class MainController extends Controller
     {
         $request->validate([
             'order_id' => 'required',
+            'discount_type' => 'nullable|in:percent,amount',
             'discount_percent' => 'nullable|numeric|min:0|max:100',
             'discount_amount' => 'nullable|numeric|min:0',
         ]);
@@ -947,8 +955,12 @@ class MainController extends Controller
 
         $discountPercent = $request->input('discount_percent');
         $discountAmount = $request->input('discount_amount');
+        $discountType = $request->input('discount_type', 'percent') ?: 'percent';
 
-        if ($discountPercent !== null && $discountPercent !== '') {
+        if ($discountType === 'amount' && $discountAmount !== null && $discountAmount !== '') {
+            $discountAmount = max(0, min($subtotal, (float) $discountAmount));
+            $discountPercent = $subtotal > 0 ? round(($discountAmount / $subtotal) * 100, 2) : 0;
+        } elseif ($discountPercent !== null && $discountPercent !== '') {
             $discountPercent = max(0, min(100, (float) $discountPercent));
             $discountAmount = round($subtotal * ($discountPercent / 100), 2);
         } elseif ($discountAmount !== null && $discountAmount !== '') {

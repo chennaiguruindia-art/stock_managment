@@ -5,6 +5,7 @@
             <form method="POST" action="{{ route('invoice_update_discount') }}" id="editDiscountForm">
                 @csrf
                 <input type="hidden" name="order_id" id="modalOrderId" value="">
+                <input type="hidden" name="discount_type" id="modalDiscountType" value="amount">
 
                 <div class="modal-header" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 1.1rem 1.3rem;">
                     <div>
@@ -108,6 +109,7 @@
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         let currentSubtotal = 0;
+        const discountTypeInput = document.getElementById('modalDiscountType');
 
         function updateModalCalculations(fromField) {
             const pctInput = document.getElementById('modalDiscountPercent');
@@ -160,7 +162,8 @@
             document.getElementById('modalDiscountPercent').value = currentPct > 0 ? currentPct : '';
             document.getElementById('modalDiscountAmount').value = currentAmt > 0 ? currentAmt.toFixed(2) : '';
 
-            updateModalCalculations('percent');
+            discountTypeInput.value = 'amount';
+            updateModalCalculations('amount');
 
             const modalEl = document.getElementById('editDiscountModal');
             if (modalEl && typeof bootstrap !== 'undefined') {
@@ -170,10 +173,12 @@
         });
 
         document.getElementById('modalDiscountPercent')?.addEventListener('input', function () {
+            discountTypeInput.value = 'percent';
             updateModalCalculations('percent');
         });
 
         document.getElementById('modalDiscountAmount')?.addEventListener('input', function () {
+            discountTypeInput.value = 'amount';
             updateModalCalculations('amount');
         });
 
@@ -182,6 +187,7 @@
                 const pct = parseFloat(this.dataset.pct) || 0;
                 const pctInput = document.getElementById('modalDiscountPercent');
                 if (pctInput) {
+                    discountTypeInput.value = 'percent';
                     pctInput.value = pct > 0 ? pct : (pct === 0 ? '0' : '');
                     updateModalCalculations('percent');
                 }
