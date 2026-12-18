@@ -213,54 +213,38 @@
         </div>
     </div>
 
-    {{-- Stats Cards --}}
-    <div class="row g-4 mb-4">
-        <div class="col-lg-3 col-sm-6">
-            <div class="sh-stat sh-orders">
-                <i class="bi bi-receipt icon"></i>
-                <div class="label">Total orders {{ $selectedMonth !== 'all' ? '(' . ($monthlySummaries[$selectedMonth]['month_label'] ?? '') . ')' : '' }}</div>
-                <div class="value">{{ $totalOrders }}</div>
-            </div>
-        </div>
-        <div class="col-lg-3 col-sm-6">
-            <div class="sh-stat sh-revenue">
-                <i class="bi bi-currency-rupee icon"></i>
-                <div class="label">Total revenue (Net Sales)</div>
-                <div class="value">₹{{ number_format($totalRevenue, 2) }}</div>
-                @if ($totalReturned > 0)
-                    <div class="sub">
-                        Gross ₹{{ number_format($totalRevenue + $totalReturned, 2) }}
-                        &middot; <span class="neg">− ₹{{ number_format($totalReturned, 2) }} returned</span>
+    {{-- Compact Period Summary Strip --}}
+    <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0 !important;">
+        <div class="card-body py-2 px-3">
+            <div class="row g-3 align-items-center text-center text-md-start">
+                <div class="col-md-3 col-6">
+                    <div class="text-muted text-uppercase fw-bold" style="font-size:.65rem; letter-spacing:.08em;">
+                        {{ $selectedMonth !== 'all' ? ($monthlySummaries[$selectedMonth]['month_label'] ?? $selectedMonth) : 'All Months' }} Orders
                     </div>
-                @endif
-                <div class="sub mt-2 pt-1 border-top" style="font-size:.68rem;">
-                    Taxable: <b class="text-primary">₹{{ number_format($totalTaxable, 2) }}</b> &middot; 
-                    GST: <b class="text-success">₹{{ number_format($totalGst, 2) }}</b>
+                    <div class="fw-extrabold fs-5 text-dark" style="font-weight:800;">{{ $totalOrders }}</div>
                 </div>
-            </div>
-        </div>
-        <div class="col-lg-3 col-sm-6">
-            <div class="sh-stat sh-avg">
-                <i class="bi bi-graph-up-arrow icon"></i>
-                <div class="label">Avg order value</div>
-                <div class="value">₹{{ number_format($avgOrder, 2) }}</div>
-                <div class="sub mt-2 pt-1 border-top" style="font-size:.68rem;">
-                    CGST: ₹{{ number_format($totalCgst, 2) }} &middot; SGST: ₹{{ number_format($totalSgst, 2) }}
-                </div>
-            </div>
-        </div>
-        <div class="col-lg-3 col-sm-6">
-            <div class="sh-stat sh-items">
-                <i class="bi bi-box-seam icon"></i>
-                <div class="label">Items sold</div>
-                <div class="value">{{ $totalItems }}</div>
-                @if ($returnedItems > 0)
-                    <div class="sub">
-                        <span class="strike">{{ $totalItems + $returnedItems }} gross</span>
-                        &middot; <span class="neg">{{ $returnedItems }} returned</span>
-                        in {{ $ordersWithReturns }} order(s)
+                <div class="col-md-3 col-6">
+                    <div class="text-muted text-uppercase fw-bold" style="font-size:.65rem; letter-spacing:.08em;">Net Revenue</div>
+                    <div class="fw-extrabold fs-5 text-success" style="font-weight:800;">
+                        ₹{{ number_format($totalRevenue, 2) }}
+                        @if ($totalReturned > 0)
+                            <span class="text-danger fw-semibold" style="font-size:.72rem;">(−₹{{ number_format($totalReturned, 2) }})</span>
+                        @endif
                     </div>
-                @endif
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="text-muted text-uppercase fw-bold" style="font-size:.65rem; letter-spacing:.08em;">Avg Order Value</div>
+                    <div class="fw-extrabold fs-5 text-dark" style="font-weight:800;">₹{{ number_format($avgOrder, 2) }}</div>
+                </div>
+                <div class="col-md-3 col-6">
+                    <div class="text-muted text-uppercase fw-bold" style="font-size:.65rem; letter-spacing:.08em;">Items Sold</div>
+                    <div class="fw-extrabold fs-5 text-dark" style="font-weight:800;">
+                        {{ $totalItems }}
+                        @if ($returnedItems > 0)
+                            <span class="text-danger fw-semibold" style="font-size:.72rem;">(−{{ $returnedItems }} ret.)</span>
+                        @endif
+                    </div>
+                </div>
             </div>
         </div>
     </div>
