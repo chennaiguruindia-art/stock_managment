@@ -575,7 +575,8 @@
             <div class="nav-section-label">Billing</div>
             <a href="{{ route('sell_pos') }}" class="nav-link {{ request()->routeIs('sell_pos') ? 'active' : '' }}"><i class="bi bi-cart3"></i> Sell / POS</a>
             <a href="{{ route('invoice') }}" class="nav-link {{ request()->routeIs('invoice*') ? 'active' : '' }}"><i class="bi bi-receipt-cutoff"></i> Invoices</a>
-            <a href="{{ route('sales_history') }}" class="nav-link {{ request()->routeIs('sales_history') ? 'active' : '' }}"><i class="bi bi-clock-history"></i> Sales history</a>
+            <a href="{{ route('sales_summary') }}" class="nav-link {{ request()->routeIs('sales_summary') ? 'active' : '' }}"><i class="bi bi-bar-chart-line"></i> Sales Summary</a>
+            <a href="{{ route('sales_history') }}" class="nav-link {{ request()->routeIs('sales_history') ? 'active' : '' }}"><i class="bi bi-clock-history"></i> Order History</a>
             <a href="{{ route('return_product') }}" class="nav-link {{ request()->routeIs('return_product') ? 'active' : '' }}"><i class="bi bi-arrow-counterclockwise"></i> Returns</a>
 
             <div class="nav-section-label">Inventory</div>

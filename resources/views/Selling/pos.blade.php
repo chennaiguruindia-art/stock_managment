@@ -451,6 +451,8 @@
         .pos-bill-table tbody tr.selected .text-muted,
         .pos-bill-table tbody tr.selected .col-disc { color: #dbe7ff !important; }
         .pos-bill-table .col-no   { width: 40px; text-align: center; color: var(--muted, #66748b); font-variant-numeric: tabular-nums; }
+        .pos-bill-table .col-size { width: 64px; text-align: center; white-space: nowrap; font-weight: 700; font-size: .78rem; color: var(--text, #0e1726); }
+        .pos-bill-table tbody tr.selected .col-size { color: #fff; }
         .pos-bill-table .col-mrp  { width: 84px; text-align: right; white-space: nowrap; color: var(--muted, #66748b); text-decoration: line-through; font-size: .78rem; }
         .pos-bill-table .col-qty  { width: 106px; text-align: center; }
         .pos-bill-table .col-price{ width: 84px; text-align: right; white-space: nowrap; }
@@ -1058,6 +1060,7 @@
                                 <tr>
                                     <th class="col-no">S.NO</th>
                                     <th class="col-desc">Description</th>
+                                    <th class="col-size">Size</th>
                                     <th class="col-mrp">MRP</th>
                                     <th class="col-qty">Qty</th>
                                     <th class="col-price">Price</th>
@@ -1069,7 +1072,7 @@
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td colspan="9" class="pos-empty-cell">
+                                    <td colspan="10" class="pos-empty-cell">
                                         <i class="bi bi-cart-x"></i>
                                         Cart is empty &mdash; scan a barcode or tap a product below to add items.
                                     </td>
@@ -1116,6 +1119,7 @@
                          data-brand="{{ $product->brand }}"
                          data-type="{{ strtolower($product->product_type ?? '') }}"
                          data-sku="{{ $product->sku }}"
+                         data-size="{{ $product->size ?? '' }}"
                          data-barcode="{{ $product->barcode }}"
                          data-stock="{{ $product->stock }}"
                          data-price="{{ $product->selling_price ?? 0 }}"
@@ -1338,6 +1342,7 @@
                                 <tr>
                                     <th style="width:34px;">#</th>
                                     <th>Product</th>
+                                    <th class="text-center" style="width:70px;">Size</th>
                                     <th class="text-center" style="width:70px;">Qty</th>
                                     <th class="text-end" style="width:110px;">Rate</th>
                                     <th class="text-end" style="width:120px;">Amount</th>
@@ -1346,17 +1351,17 @@
                             <tbody id="confirmItemsBody"></tbody>
                             <tfoot>
                                 <tr>
-                                    <td colspan="4" class="text-end text-muted" style="font-size:.82rem;">Subtotal</td>
+                                    <td colspan="5" class="text-end text-muted" style="font-size:.82rem;">Subtotal</td>
                                     <td class="text-end" id="confirmSubtotal">&#8377;0.00</td>
                                 </tr>
                                 <tr id="confirmDiscountRow" style="display:none;">
-                                    <td colspan="4" class="text-end" style="font-size:.82rem; color:#0b7a53; font-weight:700;">
+                                    <td colspan="5" class="text-end" style="font-size:.82rem; color:#0b7a53; font-weight:700;">
                                         <i class="bi bi-ticket-perforated-fill me-1"></i>Discount <span id="confirmDiscountPct"></span>
                                     </td>
                                     <td class="text-end fw-bold" style="color:#0b7a53;" id="confirmDiscount">&#8377;0.00</td>
                                 </tr>
                                 <tr class="confirm-grand">
-                                    <td colspan="4" class="text-end">Total Pay</td>
+                                    <td colspan="5" class="text-end">Total Pay</td>
                                     <td class="text-end" id="confirmTotal">&#8377;0.00</td>
                                 </tr>
                             </tfoot>
@@ -1491,7 +1496,7 @@
                                 <span style="white-space:nowrap;">QTY x RATE &nbsp;&nbsp; AMOUNT</span>
                             </div>
                             @forelse ($lastOrder->items as $item)
-                                <div class="th-item-name">{{ $item->product_name }}</div>
+                                <div class="th-item-name">{{ $item->product_name }}@if ($item->product?->size) ({{ $item->product->size }})@endif</div>
                                 @if ($item->dupatta)
                                     <div class="th-muted" style="text-align:left;">- {{ $item->dupatta === 'with' ? 'With Dupatta' : 'Without Dupatta' }}</div>
                                 @endif
@@ -1755,6 +1760,7 @@
                         <tr>
                             <th class="col-no">S.NO</th>
                             <th class="col-desc">Description</th>
+                            <th class="col-size">Size</th>
                             <th class="col-mrp">MRP</th>
                             <th class="col-qty">Qty</th>
                             <th class="col-price">Price</th>
@@ -1772,7 +1778,7 @@
             if (cart.length === 0) {
                 cartItemsWrap.innerHTML = billTable(`
                     <tr>
-                        <td colspan="9" class="pos-empty-cell">
+                        <td colspan="10" class="pos-empty-cell">
                             <i class="bi bi-cart-x"></i>
                             Cart is empty &mdash; scan a barcode or tap a product below to add items.
                         </td>
@@ -1816,6 +1822,7 @@
                             <div class="ci-name">${item.name}</div>
                             ${flag}
                         </td>
+                        <td class="col-size">${item.size || '—'}</td>
                         <td class="col-mrp">₹${mrp.toFixed(2)}</td>
                         <td class="col-qty">
                             <div class="ci-qty-ctrl">
@@ -1845,8 +1852,9 @@
             if (!posEcho || !item) return;
             const mrp = (item.mrp && item.mrp > 0) ? item.mrp : (item.base_price || item.price);
             const lineTotal = item.price * item.qty;
+            const sizeLabel = item.size ? ` (${item.size})` : '';
             posEcho.innerHTML =
-                `<span class="echo-name">${item.name}</span>` +
+                `<span class="echo-name">${item.name}${sizeLabel}</span>` +
                 `<span class="echo-mrp">MRP: ₹${mrp.toFixed(2)}</span>` +
                 `<span>${item.qty} X ${item.price.toFixed(2)} =</span>` +
                 `<span class="echo-eq">₹${lineTotal.toFixed(2)}</span>`;
@@ -1874,6 +1882,7 @@
                     key: key,
                     id: product.id,
                     name: product.name,
+                    size: product.size || '',
                     base_price: product.price,
                     mrp: (product.mrp && product.mrp > 0) ? product.mrp : product.price,
                     price: price,
@@ -1974,6 +1983,7 @@
                     <tr>
                         <td class="text-muted">${i + 1}</td>
                         <td><div class="cf-name">${item.name}</div>${dup}${unitNote}</td>
+                        <td class="text-center fw-semibold">${item.size || '—'}</td>
                         <td class="text-center">${item.qty}</td>
                         <td class="text-end">₹${mrp.toFixed(2)}</td>
                         <td class="text-end fw-bold">₹${lineTotal.toFixed(2)}</td>
@@ -2051,6 +2061,7 @@
             return {
                 id: parseInt(card.dataset.id),
                 name: card.dataset.name,
+                size: card.dataset.size || '',
                 price: parseFloat(card.dataset.price),
                 mrp: parseFloat(card.dataset.mrp || '0'),
                 stock: parseInt(card.dataset.stock),

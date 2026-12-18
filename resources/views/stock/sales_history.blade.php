@@ -1,10 +1,38 @@
 @extends('layouts.app')
 
-@section('page-title', 'Sales history')
-@section('page-subtitle', 'Every order, revenue and item sold — searchable in one place.')
+@section('page-title', 'Order History')
+@section('page-subtitle', 'Every bill, customer & item sold — filter by month or search by order ID.')
 
 @section('content')
     <style>
+        .sh-switch {
+            display: inline-flex;
+            background: #eef2f7;
+            padding: 4px;
+            border-radius: 10px;
+            border: 1px solid #dfe4ee;
+            gap: 4px;
+        }
+        .sh-switch a {
+            text-decoration: none;
+            font-size: .84rem;
+            font-weight: 600;
+            padding: .42rem .95rem;
+            border-radius: 7px;
+            color: #475569;
+            display: inline-flex;
+            align-items: center;
+            gap: .4rem;
+            transition: all .15s ease;
+        }
+        .sh-switch a:hover {
+            color: #0e1726;
+        }
+        .sh-switch a.active {
+            background: #1554d1;
+            color: #fff;
+            box-shadow: 0 2px 6px rgba(21, 84, 209, .28);
+        }
         .sh-stat {
             --tone: var(--accent, #1554d1);
             --tone-soft: var(--accent-soft, #e7eefe);
@@ -139,42 +167,46 @@
 
     @include('layouts.alerts')
 
-    {{-- Filter & Action Bar --}}
+    {{-- Navigation, Filter & Action Bar --}}
     <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px; background: #ffffff; border: 1px solid #dfe4ee !important;">
         <div class="card-body p-3">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-                <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <span class="fw-bold text-dark" style="font-size: .88rem;">
-                        <i class="bi bi-calendar-month text-primary me-1"></i> Filter Month:
-                    </span>
-                    <select class="form-select form-select-sm" style="width: auto; min-width: 190px; font-weight: 600;" onchange="window.location.href = this.value;">
-                        <option value="{{ route('sales_history', ['month' => 'all', 'gst_rate' => $gstRate]) }}" {{ $selectedMonth === 'all' ? 'selected' : '' }}>
-                            All Months (Overall)
-                        </option>
-                        @foreach ($availableMonths as $mKey => $mLabel)
-                            <option value="{{ route('sales_history', ['month' => $mKey, 'gst_rate' => $gstRate]) }}" {{ $selectedMonth === $mKey ? 'selected' : '' }}>
-                                {{ $mLabel }} ({{ $monthlySummaries[$mKey]['orders_count'] ?? 0 }} orders)
-                            </option>
-                        @endforeach
-                    </select>
-
-                    @if ($selectedMonth !== 'all')
-                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1" style="font-size: .78rem;">
-                            Showing: {{ $monthlySummaries[$selectedMonth]['month_label'] ?? $selectedMonth }}
-                        </span>
-                        <a href="{{ route('sales_history', ['month' => 'all', 'gst_rate' => $gstRate]) }}" class="btn btn-sm btn-link text-decoration-none p-0 text-muted" style="font-size: .78rem;">
-                            <i class="bi bi-x-circle"></i> Clear filter
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                    <div class="sh-switch">
+                        <a href="{{ route('sales_summary', ['gst_rate' => $gstRate]) }}">
+                            <i class="bi bi-bar-chart-line"></i> Sales Summary
                         </a>
-                    @endif
+                        <a href="{{ route('sales_history', ['month' => $selectedMonth, 'gst_rate' => $gstRate]) }}" class="active">
+                            <i class="bi bi-clock-history"></i> Order History
+                        </a>
+                    </div>
 
-                    <span class="gst-pill ms-lg-2">
-                        <i class="bi bi-shield-check"></i> GST: {{ $gstRate }}% Inclusive
-                    </span>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="fw-bold text-dark" style="font-size: .86rem;">
+                            <i class="bi bi-calendar-month text-primary me-1"></i> Month:
+                        </span>
+                        <select class="form-select form-select-sm" style="width: auto; min-width: 190px; font-weight: 600;" onchange="window.location.href = this.value;">
+                            <option value="{{ route('sales_history', ['month' => 'all', 'gst_rate' => $gstRate]) }}" {{ $selectedMonth === 'all' ? 'selected' : '' }}>
+                                All Months (Overall)
+                            </option>
+                            @foreach ($availableMonths as $mKey => $mLabel)
+                                <option value="{{ route('sales_history', ['month' => $mKey, 'gst_rate' => $gstRate]) }}" {{ $selectedMonth === $mKey ? 'selected' : '' }}>
+                                    {{ $mLabel }} ({{ $monthlySummaries[$mKey]['orders_count'] ?? 0 }} orders)
+                                </option>
+                            @endforeach
+                        </select>
+
+                        @if ($selectedMonth !== 'all')
+                            <a href="{{ route('sales_history', ['month' => 'all', 'gst_rate' => $gstRate]) }}" class="btn btn-sm btn-link text-decoration-none p-0 text-muted" style="font-size: .78rem;">
+                                <i class="bi bi-x-circle"></i> Clear
+                            </a>
+                        @endif
+                    </div>
                 </div>
 
                 <div class="d-flex align-items-center gap-2">
                     <a href="{{ route('sales_history_export_gst', ['month' => $selectedMonth, 'gst_rate' => $gstRate]) }}" class="btn btn-sm btn-success d-inline-flex align-items-center gap-1 shadow-sm px-3" style="font-weight: 600;">
-                        <i class="bi bi-file-earmark-excel"></i> Export GST Report (Excel)
+                        <i class="bi bi-file-earmark-excel"></i> Export {{ $selectedMonth !== 'all' ? ($monthlySummaries[$selectedMonth]['month_label'] ?? $selectedMonth) : 'Overall' }} Excel
                     </a>
                 </div>
             </div>
@@ -230,137 +262,6 @@
                     </div>
                 @endif
             </div>
-        </div>
-    </div>
-
-    {{-- Month-wise GST Sales Summary Table --}}
-    <div class="panel mb-4">
-        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <div>
-                <div class="panel-title mb-0">
-                    <i class="bi bi-file-earmark-spreadsheet text-success"></i> Month-wise GST Sales Summary (GSTR-3B)
-                </div>
-                <div class="text-muted mt-1" style="font-size:.78rem;">
-                    Prices inclusive of 5% GST (Taxable Turnover + CGST 2.5% + SGST 2.5%)
-                </div>
-            </div>
-            <div>
-                <a href="{{ route('sales_history_export_gst', ['month' => 'all', 'gst_rate' => $gstRate]) }}" class="btn btn-sm btn-outline-success" style="font-size:.76rem; font-weight:600;">
-                    <i class="bi bi-download"></i> Download All Months Excel
-                </a>
-            </div>
-        </div>
-
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 gst-table">
-                <thead class="table-light">
-                    <tr>
-                        <th>Month / Period</th>
-                        <th class="text-center">Orders</th>
-                        <th class="text-center">Units Sold</th>
-                        <th class="text-end">Gross Sales</th>
-                        <th class="text-end">Returns</th>
-                        <th class="text-end fw-bold">Net Sales (Turnover)</th>
-                        <th class="text-end text-primary fw-bold">Taxable Value</th>
-                        <th class="text-end">CGST (2.5%)</th>
-                        <th class="text-end">SGST (2.5%)</th>
-                        <th class="text-end text-success fw-bold">Total GST (5%)</th>
-                        <th class="text-center">Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @php
-                        $grandOrders = 0;
-                        $grandUnits = 0;
-                        $grandGross = 0;
-                        $grandReturns = 0;
-                        $grandNet = 0;
-                        $grandTaxable = 0;
-                        $grandCgst = 0;
-                        $grandSgst = 0;
-                        $grandGst = 0;
-                    @endphp
-
-                    @forelse ($monthlySummaries as $mKey => $ms)
-                        @php
-                            $grandOrders += $ms['orders_count'];
-                            $grandUnits += $ms['items_sold'];
-                            $grandGross += $ms['gross_total'];
-                            $grandReturns += $ms['returned_total'];
-                            $grandNet += $ms['net_total'];
-                            $grandTaxable += $ms['taxable_value'];
-                            $grandCgst += $ms['cgst'];
-                            $grandSgst += $ms['sgst'];
-                            $grandGst += $ms['total_gst'];
-                            $isSelected = ($selectedMonth === $mKey);
-                        @endphp
-                        <tr style="{{ $isSelected ? 'background: #f0f7ff; font-weight: 600;' : '' }}">
-                            <td>
-                                <span class="fw-bold">{{ $ms['month_label'] }}</span>
-                                @if ($isSelected)
-                                    <span class="badge bg-primary ms-1" style="font-size:.65rem;">Active Filter</span>
-                                @endif
-                            </td>
-                            <td class="text-center">{{ $ms['orders_count'] }}</td>
-                            <td class="text-center">{{ $ms['items_sold'] }}</td>
-                            <td class="text-end">₹{{ number_format($ms['gross_total'], 2) }}</td>
-                            <td class="text-end text-danger">
-                                @if ($ms['returned_total'] > 0)
-                                    − ₹{{ number_format($ms['returned_total'], 2) }}
-                                @else
-                                    —
-                                @endif
-                            </td>
-                            <td class="text-end fw-bold">₹{{ number_format($ms['net_total'], 2) }}</td>
-                            <td class="text-end text-primary fw-bold">₹{{ number_format($ms['taxable_value'], 2) }}</td>
-                            <td class="text-end">₹{{ number_format($ms['cgst'], 2) }}</td>
-                            <td class="text-end">₹{{ number_format($ms['sgst'], 2) }}</td>
-                            <td class="text-end text-success fw-bold">₹{{ number_format($ms['total_gst'], 2) }}</td>
-                            <td class="text-center">
-                                <div class="btn-group btn-group-sm">
-                                    <a href="{{ route('sales_history', ['month' => $mKey, 'gst_rate' => $gstRate]) }}" class="btn {{ $isSelected ? 'btn-primary' : 'btn-outline-primary' }}" style="font-size:.72rem;" title="Filter orders for this month">
-                                        <i class="bi bi-eye"></i> View
-                                    </a>
-                                    <a href="{{ route('sales_history_export_gst', ['month' => $mKey, 'gst_rate' => $gstRate]) }}" class="btn btn-outline-success" style="font-size:.72rem;" title="Download Excel for this month">
-                                        <i class="bi bi-file-earmark-excel"></i>
-                                    </a>
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="11" class="text-center text-muted py-3">No monthly sales data found.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-                @if (count($monthlySummaries) > 0)
-                    <tfoot style="background:#f8fafc; font-weight:700; border-top: 2px solid #cbd5e1;">
-                        <tr>
-                            <td>CONSOLIDATED TOTAL</td>
-                            <td class="text-center">{{ $grandOrders }}</td>
-                            <td class="text-center">{{ $grandUnits }}</td>
-                            <td class="text-end">₹{{ number_format($grandGross, 2) }}</td>
-                            <td class="text-end text-danger">
-                                @if ($grandReturns > 0)
-                                    − ₹{{ number_format($grandReturns, 2) }}
-                                @else
-                                    ₹0.00
-                                @endif
-                            </td>
-                            <td class="text-end text-dark">₹{{ number_format($grandNet, 2) }}</td>
-                            <td class="text-end text-primary">₹{{ number_format($grandTaxable, 2) }}</td>
-                            <td class="text-end">₹{{ number_format($grandCgst, 2) }}</td>
-                            <td class="text-end">₹{{ number_format($grandSgst, 2) }}</td>
-                            <td class="text-end text-success">₹{{ number_format($grandGst, 2) }}</td>
-                            <td class="text-center">
-                                <a href="{{ route('sales_history_export_gst', ['month' => 'all', 'gst_rate' => $gstRate]) }}" class="btn btn-sm btn-success" style="font-size:.72rem;">
-                                    <i class="bi bi-download"></i> All Excel
-                                </a>
-                            </td>
-                        </tr>
-                    </tfoot>
-                @endif
-            </table>
         </div>
     </div>
 

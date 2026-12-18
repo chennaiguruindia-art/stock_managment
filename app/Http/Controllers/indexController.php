@@ -345,7 +345,7 @@ class indexController extends Controller
         return view('invoice.bill_copy', compact('order'));
     }
 
-    public function sales_history(Request $request)
+    private function buildSalesData(Request $request): array
     {
         $allOrders = Order::with('items')->orderByDesc('id')->get();
 
@@ -382,6 +382,7 @@ class indexController extends Controller
                     'sgst'           => 0.0,
                     'total_gst'      => 0.0,
                     'items_sold'     => 0,
+                    'returned_items' => 0,
                 ];
             }
 
@@ -390,6 +391,7 @@ class indexController extends Controller
             $monthlySummaries[$mKey]['returned_total'] += (float) $order->returnedTotal();
             $monthlySummaries[$mKey]['net_total'] += (float) $order->netTotal();
             $monthlySummaries[$mKey]['items_sold'] += (int) $order->netQty();
+            $monthlySummaries[$mKey]['returned_items'] += (int) $order->returnedQty();
         }
 
         // Calculate GST breakup for each month
@@ -404,6 +406,9 @@ class indexController extends Controller
             $summary['cgst'] = $cgst;
             $summary['sgst'] = $sgst;
             $summary['total_gst'] = $gst;
+            $summary['avg_order'] = $summary['orders_count'] > 0
+                ? round($net / $summary['orders_count'], 2)
+                : 0;
         }
         unset($summary);
 
@@ -434,12 +439,38 @@ class indexController extends Controller
         $totalCgst = round($totalGst / 2, 2);
         $totalSgst = round($totalGst - $totalCgst, 2);
 
-        return view('stock.sales_history', compact(
+        // Overall (all-time) totals regardless of month filter
+        $overallOrders   = $allOrders->count();
+        $overallGross    = (float) $allOrders->sum('total');
+        $overallReturned = (float) $allOrders->sum(fn (Order $o) => $o->returnedTotal());
+        $overallRevenue  = (float) $allOrders->sum(fn (Order $o) => $o->netTotal());
+        $overallItems    = (int) $allOrders->sum(fn (Order $o) => $o->netQty());
+        $overallReturnedItems = (int) $allOrders->sum(fn (Order $o) => $o->returnedQty());
+        $overallAvgOrder = $overallOrders > 0 ? round($overallRevenue / $overallOrders, 2) : 0;
+        $overallTaxable  = $overallRevenue > 0 ? round($overallRevenue / (1 + ($gstRate / 100)), 2) : 0;
+        $overallGst      = round($overallRevenue - $overallTaxable, 2);
+        $overallCgst     = round($overallGst / 2, 2);
+        $overallSgst     = round($overallGst - $overallCgst, 2);
+
+        return compact(
             'orders', 'totalOrders', 'totalGross', 'totalRevenue', 'totalReturned',
             'totalItems', 'returnedItems', 'ordersWithReturns', 'avgOrder',
             'availableMonths', 'monthlySummaries', 'selectedMonth', 'gstRate',
-            'totalTaxable', 'totalGst', 'totalCgst', 'totalSgst'
-        ));
+            'totalTaxable', 'totalGst', 'totalCgst', 'totalSgst',
+            'overallOrders', 'overallGross', 'overallReturned', 'overallRevenue',
+            'overallItems', 'overallReturnedItems', 'overallAvgOrder',
+            'overallTaxable', 'overallGst', 'overallCgst', 'overallSgst'
+        );
+    }
+
+    public function sales_summary(Request $request)
+    {
+        return view('stock.sales_summary', $this->buildSalesData($request));
+    }
+
+    public function sales_history(Request $request)
+    {
+        return view('stock.sales_history', $this->buildSalesData($request));
     }
 
     public function export_gst(Request $request)
