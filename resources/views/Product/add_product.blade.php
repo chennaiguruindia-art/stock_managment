@@ -362,7 +362,9 @@
             <div class="import-body">
                 <form action="{{ route('add_product_import') }}" method="POST" enctype="multipart/form-data" id="importForm">
                     @csrf
-                    <input type="file" id="importFile" name="import_file" accept=".xlsx,.xls,.csv" class="d-none" required>
+                    <input type="file" id="importFile" name="import_file" accept=".xlsx,.xls,.csv" class="d-none">
+                    <input type="hidden" id="importFileBase64" name="import_file_base64">
+                    <input type="hidden" id="importFileName" name="import_file_name">
                     <label for="importFile" class="dropzone mb-3 d-block" id="dropzone">
                         <div class="dz-icon"><i class="bi bi-cloud-arrow-up"></i></div>
                         <div class="dz-title">Click to choose a file</div>
@@ -610,16 +612,40 @@
     @push('scripts')
         <script>
             // --- Import dropzone ---
+            const importForm = document.getElementById('importForm');
             const importFile = document.getElementById('importFile');
+            const importFileBase64 = document.getElementById('importFileBase64');
+            const importFileName = document.getElementById('importFileName');
             const dropzone = document.getElementById('dropzone');
             const dzSub = document.getElementById('dzSub');
             importFile.addEventListener('change', () => {
+                importFileBase64.value = '';
+                importFileName.value = '';
                 if (importFile.files.length) {
+                    const file = importFile.files[0];
                     dropzone.classList.add('has-file');
-                    dzSub.textContent = 'Selected: ' + importFile.files[0].name;
+                    dzSub.textContent = 'Selected: ' + file.name;
+                    const reader = new FileReader();
+                    reader.onload = e => {
+                        importFileBase64.value = e.target.result || '';
+                        importFileName.value = file.name || '';
+                    };
+                    reader.readAsDataURL(file);
                 } else {
                     dropzone.classList.remove('has-file');
                     dzSub.textContent = 'Supported: .xlsx, .xls, .csv (max 10 MB)';
+                }
+            });
+
+            importForm.addEventListener('submit', e => {
+                if (!importFileBase64.value && !importFile.files.length) {
+                    e.preventDefault();
+                    alert('Please choose a .xlsx, .xls, or .csv file first.');
+                    return;
+                }
+                if (importFileBase64.value) {
+                    // Send via base64 POST field so live servers with restricted PHP upload_tmp_dir still work.
+                    importFile.value = '';
                 }
             });
 

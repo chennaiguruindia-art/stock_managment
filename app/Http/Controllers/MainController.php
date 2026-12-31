@@ -262,17 +262,60 @@ class MainController extends Controller
      */
     public function import_products(Request $request)
     {
-        $request->validate([
-            'import_file' => 'required|file|mimes:xlsx,xls,csv|max:10240',
-        ]);
-
-        $file = $request->file('import_file');
+        $tempPath = null;
 
         try {
-            $spreadsheet = IOFactory::load($file->getRealPath());
-            $rows = $spreadsheet->getActiveSheet()->toArray();
-        } catch (\Throwable $e) {
-            return back()->with('error', 'Could not read the file. Please upload a valid .xlsx, .xls or .csv file.');
+            if ($request->filled('import_file_base64')) {
+                $rawBase64 = (string) $request->input('import_file_base64');
+                if (str_contains($rawBase64, ',')) {
+                    $rawBase64 = substr($rawBase64, strpos($rawBase64, ',') + 1);
+                }
+                $binary = base64_decode($rawBase64, true);
+                if ($binary === false || $binary === '') {
+                    return back()->with('error', 'Could not decode the selected file. Please choose the file again.');
+                }
+                if (strlen($binary) > 10 * 1024 * 1024) {
+                    return back()->with('error', 'The import file must not be greater than 10 MB.');
+                }
+
+                $origName = (string) $request->input('import_file_name', 'import.csv');
+                $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+                if (! in_array($ext, ['xlsx', 'xls', 'csv'], true)) {
+                    return back()->with('error', 'The import file must be a file of type: xlsx, xls, csv.');
+                }
+
+                $importDir = storage_path('app/private/imports');
+                if (! is_dir($importDir)) {
+                    @mkdir($importDir, 0775, true);
+                }
+                $tempPath = $importDir.DIRECTORY_SEPARATOR.uniqid('import_', true).'.'.$ext;
+                if (file_put_contents($tempPath, $binary) === false) {
+                    return back()->with('error', 'Server could not store the temporary import file in storage/app.');
+                }
+                $filePath = $tempPath;
+            } else {
+                if ($request->hasFile('import_file') && ! $request->file('import_file')->isValid()) {
+                    $errMsg = $request->file('import_file')->getErrorMessage();
+                    return back()->with('error', 'The import file failed to upload on the server ('.$errMsg.'). Check PHP upload_tmp_dir permissions.');
+                }
+
+                $request->validate([
+                    'import_file' => 'required|file|mimes:xlsx,xls,csv|max:10240',
+                ]);
+
+                $filePath = $request->file('import_file')->getRealPath();
+            }
+
+            try {
+                $spreadsheet = IOFactory::load($filePath);
+                $rows = $spreadsheet->getActiveSheet()->toArray();
+            } catch (\Throwable $e) {
+                return back()->with('error', 'Could not read the file. Please upload a valid .xlsx, .xls or .csv file.');
+            }
+        } finally {
+            if ($tempPath && file_exists($tempPath)) {
+                @unlink($tempPath);
+            }
         }
 
         if (empty($rows)) {
