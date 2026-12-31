@@ -687,7 +687,7 @@
                 <div class="cust-card-title">BILL TO</div>
                 <div class="cust-name">Zyra Lifestyle</div>
                 <div class="cust-address">1st Floor, F 200, 1st St, Block F, Annanagar East, Chennai, Greater Chennai, Tamil Nadu 600102</div>
-                <div class="cust-phone">Phone : 9884125555</div>
+                <div class="cust-phone">Phone : 9884875555</div>
             </div>
             <div class="cust-card">
                 <div class="cust-card-title">SHIP TO</div>
@@ -752,7 +752,7 @@
             <div class="summary-card">
                 <div class="summary-card-title">PRICE DETAILS</div>
                 <div class="price-row">
-                    <span>Total MRP</span>
+                    <span>Total Price</span>
                     <span>: &#8377; {{ number_format($totalMrp, 2) }}</span>
                 </div>
                 @if ($itemDiscount > 0)
@@ -767,10 +767,6 @@
                         <span>: - &#8377; {{ number_format($orderDiscount, 2) }}</span>
                     </div>
                 @endif
-                <div class="price-row">
-                    <span>Total Discount</span>
-                    <span>: - &#8377; {{ number_format($totalDiscount, 2) }}</span>
-                </div>
                 <div class="price-row">
                     <span>Shipping Charges</span>
                     <span>: &#8377; 0.00</span>
